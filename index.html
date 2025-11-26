@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動式位值與錢幣學習機 (穩定版)</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 { color: #2c3e50; margin-bottom: 5px; }
+        .subtitle { color: #7f8c8d; font-size: 0.9em; margin-bottom: 20px; }
+        
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            text-align: center;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        input[type="number"] {
+            font-size: 2em;
+            padding: 5px 10px;
+            width: 160px;
+            text-align: center;
+            border: 3px solid #bdc3c7;
+            border-radius: 10px;
+            color: #34495e;
+        }
+        input[type="number"]:focus { outline: none; border-color: #3498db; }
+
+        .mode-switch button {
+            padding: 8px 15px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 0 5px; transition: 0.2s;
+        }
+        .mode-switch button.active { background-color: #3498db; color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .mode-switch button:not(.active) { background-color: #ecf0f1; color: #7f8c8d; }
+
+        .chart-container {
+            display: flex; justify-content: center; gap: 15px; width: 100%; max-width: 1100px;
+            background: white; padding: 20px; border-radius: 15px; box-shadow: var(--shadow); flex-wrap: wrap; 
+        }
+
+        .column {
+            flex: 1; min-width: 180px; border: 2px dashed #dcdde1; border-radius: 10px; padding: 10px;
+            display: flex; flex-direction: column; align-items: center; position: relative; background: #fafafa;
+        }
+
+        .col-header {
+            font-size: 1.2em; font-weight: bold; margin-bottom: 10px; padding: 5px 15px; border-radius: 20px; color: white; width: 80%; text-align: center;
+        }
+        .bg-thousands { background: #2980b9; }
+        .bg-hundreds { background: #c0392b; }
+        .bg-tens { background: #f39c12; }
+        .bg-ones { background: #d35400; }
+
+        .blocks-area {
+            display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start;
+            gap: 8px; width: 100%; min-height: 250px; padding-top: 10px;
+        }
+
+        .count-display { font-size: 2em; font-weight: bold; margin-top: 10px; color: #7f8c8d; }
+        .expanded-form { margin-top: 20px; font-size: 1.5em; color: #2c3e50; background: #fff; padding: 10px 20px; border-radius: 10px; box-shadow: var(--shadow); }
+
+        /* --- 擬真 CSS 紙鈔設計 (解決版權圖失效問題) --- */
+        .fake-bill {
+            display: flex; justify-content: space-between; align-items: center;
+            border-radius: 4px; padding: 5px; box-sizing: border-box;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+            font-family: "Microsoft JhengHei", serif; user-select: none;
+            position: relative; overflow: hidden;
+            animation: popIn 0.4s;
+            margin: 2px;
+        }
+        
+        /* 1000元 */
+        .bill-1000 {
+            width: 140px; height: 60px;
+            background: linear-gradient(135deg, #4b9ae6 0%, #8ec5fc 50%, #4b9ae6 100%);
+            border: 1px solid #2c7ac9; color: #0a3d62;
+        }
+        .bill-1000::before { content: '1000'; font-size: 24px; font-weight: 900; }
+        .bill-1000::after { content: '壹仟圓'; font-size: 14px; font-weight: bold; writing-mode: vertical-rl; }
+        .bill-center { font-size: 10px; font-weight: bold; opacity: 0.7; position: absolute; left: 50%; transform: translateX(-50%); top: 5px; }
+
+        /* 100元 */
+        .bill-100 {
+            width: 130px; height: 55px;
+            background: linear-gradient(135deg, #e74c3c 0%, #ff7675 50%, #e74c3c 100%);
+            border: 1px solid #c0392b; color: #620a0a;
+        }
+        .bill-100::before { content: '100'; font-size: 22px; font-weight: 900; }
+        .bill-100::after { content: '壹佰圓'; font-size: 14px; font-weight: bold; writing-mode: vertical-rl; }
+
+        /* 硬幣 (嘗試使用維基連結，若失效會自動降級為CSS) */
+        .coin-img {
+            width: 45px; height: 45px; object-fit: contain; 
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+            animation: popIn 0.4s; margin: 2px;
+        }
+
+        /* 硬幣備案 (CSS繪製) */
+        .coin-css {
+            display: flex; justify-content: center; align-items: center;
+            border-radius: 50%; font-weight: bold; font-family: sans-serif;
+            box-shadow: inset -2px -2px 5px rgba(0,0,0,0.2), 1px 1px 3px rgba(0,0,0,0.3);
+            animation: popIn 0.4s; margin: 2px;
+        }
+        .coin-10-css { width: 45px; height: 45px; background: radial-gradient(circle at 30% 30%, #f1c40f, #f39c12); border: 2px solid #d35400; color: #783f04; }
+        .coin-10-css::after { content: '10'; font-size: 18px; }
+        
+        .coin-5-css { width: 40px; height: 40px; background: radial-gradient(circle at 30% 30%, #ecf0f1, #bdc3c7); border: 2px solid #95a5a6; color: #2c3e50; }
+        .coin-5-css::after { content: '5'; font-size: 16px; }
+        
+        .coin-1-css { width: 36px; height: 36px; background: radial-gradient(circle at 30% 30%, #e67e22, #d35400); border: 2px solid #a04000; color: #fff; }
+        .coin-1-css::after { content: '1'; font-size: 14px; }
+
+        /* 積木樣式 */
+        .block-thousand { width: 70px; height: 70px; background: #3498db; border: 2px solid #2980b9; position:relative; margin: 2px; animation: popIn 0.4s;}
+        .block-thousand::after { content: '1000'; color:white; font-size:10px; position:absolute; top:2px; left:2px; }
+        .block-hundred { width: 70px; height: 70px; background: #e74c3c; border: 2px solid #c0392b; margin: 2px; animation: popIn 0.4s;
+            background-image: linear-gradient(white 1px, transparent 1px), linear-gradient(90deg, white 1px, transparent 1px); background-size: 7px 7px; }
+        .block-ten { width: 14px; height: 70px; background: #f1c40f; border: 2px solid #f39c12; margin: 2px; animation: popIn 0.4s;
+            background-image: linear-gradient(white 1px, transparent 1px); background-size: 100% 7px; }
+        .block-one { width: 14px; height: 14px; background: #e67e22; border: 2px solid #d35400; margin: 2px; animation: popIn 0.4s; }
+
+        @keyframes popIn { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <h1>💰 互動式位值與錢幣學習機</h1>
+    <div class="subtitle">穩定版 - 整合擬真繪圖與網路圖庫</div>
+    
+    <div class="controls">
+        <div class="input-group">
+            <label style="margin-bottom:5px; font-weight:bold;">輸入金額 (Max 9999)</label>
+            <input type="number" id="numberInput" min="0" max="9999" value="" placeholder="1234" oninput="updateChart()">
+        </div>
+
+        <div class="input-group">
+            <label style="margin-bottom:5px; font-weight:bold;">顯示模式</label>
+            <div class="mode-switch">
+                <button id="btn-block" class="active" onclick="setMode('block')">積木 (位值)</button>
+                <button id="btn-money" onclick="setMode('money')">錢幣 (生活)</button>
+            </div>
+        </div>
+
+        <div class="input-group" id="five-coin-option" style="display:none; flex-direction:row; gap:5px; align-items:center;">
+            <input type="checkbox" id="useFiveCoin" onchange="updateChart()" style="width:20px; height:20px;">
+            <label for="useFiveCoin" style="cursor:pointer;">使用 5元 硬幣</label>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <div class="column">
+            <div class="col-header bg-thousands">千位</div>
+            <div class="blocks-area" id="area-thousands"></div>
+            <div class="count-display" id="count-thousands">0</div>
+        </div>
+        <div class="column">
+            <div class="col-header bg-hundreds">百位</div>
+            <div class="blocks-area" id="area-hundreds"></div>
+            <div class="count-display" id="count-hundreds">0</div>
+        </div>
+        <div class="column">
+            <div class="col-header bg-tens">十位</div>
+            <div class="blocks-area" id="area-tens"></div>
+            <div class="count-display" id="count-tens">0</div>
+        </div>
+        <div class="column">
+            <div class="col-header bg-ones">個位</div>
+            <div class="blocks-area" id="area-ones"></div>
+            <div class="count-display" id="count-ones">0</div>
+        </div>
+    </div>
+
+    <div class="expanded-form" id="expanded-text">0</div>
+
+    <script>
+        let currentMode = 'block';
+
+        // 設定硬幣圖片連結 (維基共享資源 Commons，通常比較穩定)
+        const COIN_URLS = {
+            10: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/NT%2410_coin_2011_obverse.png/150px-NT%2410_coin_2011_obverse.png", 
+            5: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/NT%245_coin_2012_obverse.png/150px-NT%245_coin_2012_obverse.png",
+            1: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/NT%241_coin_2016_obverse.png/150px-NT%241_coin_2016_obverse.png"
+        };
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-block').className = mode === 'block' ? 'active' : '';
+            document.getElementById('btn-money').className = mode === 'money' ? 'active' : '';
+            document.getElementById('five-coin-option').style.display = mode === 'money' ? 'flex' : 'none';
+            updateChart();
+        }
+
+        function updateChart() {
+            const input = document.getElementById('numberInput');
+            let val = parseInt(input.value);
+            const useFive = document.getElementById('useFiveCoin').checked;
+
+            if (isNaN(val)) val = 0;
+            if (val > 9999) { val = 9999; input.value = 9999; }
+            if (val < 0) { val = 0; input.value = 0; }
+
+            const thousands = Math.floor(val / 1000);
+            const hundreds = Math.floor((val % 1000) / 100);
+            const tens = Math.floor((val % 100) / 10);
+            const ones = val % 10;
+
+            document.getElementById('count-thousands').innerText = thousands;
+            document.getElementById('count-hundreds').innerText = hundreds;
+            document.getElementById('count-tens').innerText = tens;
+            document.getElementById('count-ones').innerText = ones;
+
+            let parts = [];
+            if (thousands > 0) parts.push(thousands * 1000);
+            if (hundreds > 0) parts.push(hundreds * 100);
+            if (tens > 0) parts.push(tens * 10);
+            if (ones > 0) parts.push(ones);
+            document.getElementById('expanded-text').innerText = parts.length > 0 ? parts.join(" + ") + " = " + val : "0";
+
+            ['area-thousands', 'area-hundreds', 'area-tens', 'area-ones'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+
+            if (currentMode === 'block') {
+                renderItems('area-thousands', thousands, 'div', 'block-thousand');
+                renderItems('area-hundreds', hundreds, 'div', 'block-hundred');
+                renderItems('area-tens', tens, 'div', 'block-ten');
+                renderItems('area-ones', ones, 'div', 'block-one');
+            } else {
+                // 錢幣模式
+                // 1000元 & 100元 -> 使用擬真 CSS (因為真鈔圖片有版權保護，連結易失效)
+                renderFakeBill('area-thousands', thousands, 'bill-1000');
+                renderFakeBill('area-hundreds', hundreds, 'bill-100');
+                
+                // 硬幣 -> 嘗試使用網路圖片
+                renderCoin('area-tens', tens, 10, 'coin-10-css');
+
+                if (useFive && ones >= 5) {
+                    renderCoin('area-ones', 1, 5, 'coin-5-css'); 
+                    renderCoin('area-ones', ones - 5, 1, 'coin-1-css');
+                } else {
+                    renderCoin('area-ones', ones, 1, 'coin-1-css');
+                }
+            }
+        }
+
+        function renderItems(containerId, count, tag, className) {
+            const container = document.getElementById(containerId);
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement(tag);
+                el.className = className;
+                container.appendChild(el);
+            }
+        }
+
+        function renderFakeBill(containerId, count, className) {
+            const container = document.getElementById(containerId);
+            for (let i = 0; i < count; i++) {
+                const div = document.createElement('div');
+                div.className = `fake-bill ${className}`;
+                // 增加裝飾性文字
+                const centerText = document.createElement('span');
+                centerText.className = 'bill-center';
+                centerText.innerText = '中華民國';
+                div.appendChild(centerText);
+                container.appendChild(div);
+            }
+        }
+
+        function renderCoin(containerId, count, value, fallbackClass) {
+            const container = document.getElementById(containerId);
+            const imgUrl = COIN_URLS[value];
+            
+            for (let i = 0; i < count; i++) {
+                // 優先嘗試建立圖片
+                if (imgUrl) {
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'coin-img';
+                    img.alt = value;
+                    
+                    // 如果圖片跑不出來 (例如網路擋住)，自動變成 CSS 繪製
+                    img.onerror = function() {
+                        this.replaceWith(createCssCoin(fallbackClass));
+                    };
+                    container.appendChild(img);
+                } else {
+                    container.appendChild(createCssCoin(fallbackClass));
+                }
+            }
+        }
+
+        function createCssCoin(className) {
+            const div = document.createElement('div');
+            div.className = `coin-css ${className}`;
+            return div;
+        }
+
+        updateChart();
+    </script>
+</body>
+</html>
